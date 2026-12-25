@@ -19,14 +19,8 @@ class SpotifyKeepAliveTest {
 
     private val attempts = mutableListOf<Attempt>()
     private val scheduled = mutableListOf<Pending>()
-    private val connector = object : SpotifyConnector {
-        override fun connect(
-            onConnected: (SpotifyConnector.Link) -> Unit,
-            onFailed: (LinkFailure) -> Unit,
-            onDropped: () -> Unit,
-        ) {
-            attempts += Attempt(onConnected, onFailed, onDropped)
-        }
+    private val connector = SpotifyConnector { onConnected, onFailed, onDropped ->
+        attempts += Attempt(onConnected, onFailed, onDropped)
     }
     private val keepAlive = SpotifyKeepAlive(connector) { delayMs, block ->
         val pending = Pending(delayMs, block)
