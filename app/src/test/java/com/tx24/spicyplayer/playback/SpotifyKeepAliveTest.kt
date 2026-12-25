@@ -62,7 +62,9 @@ class SpotifyKeepAliveTest {
         keepAlive.start()
         attempts[0].onFailed(LinkFailure.Temporary); scheduled[0].block()
         attempts[1].succeed(); attempts[1].onDropped()
-        assertEquals(1_000L, scheduled.last().delayMs)
+        assertEquals(listOf(1_000L, 1_000L), scheduled.map { it.delayMs })
+        scheduled[1].block()
+        assertEquals(3, attempts.size)
     }
 
     @Test fun stopCancelsPendingRetry() {
