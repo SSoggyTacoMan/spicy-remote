@@ -28,6 +28,11 @@
 # Kuromoji finds its dictionary next to its own classes, so their package names must stay.
 -keep class com.atilika.kuromoji.** { *; }
 
+-dontwarn com.fasterxml.jackson.**
+-dontwarn com.spotify.base.annotations.NotNull
+-dontwarn javax.annotation.Nonnull
+-dontwarn javax.annotation.Nullable
+
 # Crash traces stay readable with the mapping file.
 -keepattributes SourceFile, LineNumberTable
 -renamesourcefileattribute SourceFile

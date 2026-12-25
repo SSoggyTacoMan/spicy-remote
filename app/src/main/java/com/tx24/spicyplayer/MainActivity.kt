@@ -58,6 +58,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Rational
 import android.os.SystemClock
 import android.view.Window
@@ -152,10 +154,12 @@ import com.tx24.spicyplayer.lyrics.spicy.models.LyricsProvenance
 import com.tx24.spicyplayer.lyrics.spicy.models.LyricsType
 import com.tx24.spicyplayer.lyrics.spicy.models.Word
 import com.tx24.spicyplayer.lyrics.spicy.models.buildDisplayTimeline
+import com.tx24.spicyplayer.playback.AppRemoteConnector
 import com.tx24.spicyplayer.playback.ExternalPlaybackViewModel
 import com.tx24.spicyplayer.playback.PlayerLimit
 import com.tx24.spicyplayer.playback.PlayerUiState
 import com.tx24.spicyplayer.playback.SessionAccessService
+import com.tx24.spicyplayer.playback.SpotifyKeepAlive
 import com.tx24.spicyplayer.translation.TranslationResult
 import com.tx24.spicyplayer.translation.romanizationOrigins
 import androidx.compose.foundation.focusGroup
@@ -279,6 +283,17 @@ class LyricsActivity : ComponentActivity() {
             onPrevious = playbackViewModel::skipPrevious
             onNext = playbackViewModel::skipNext
             onResync = playbackViewModel::resync
+        }
+    }
+    private val spotifyLink: SpotifyKeepAlive? by lazy {
+        BuildConfig.SPOTIFY_CLIENT_ID.takeIf { it.isNotBlank() }?.let { clientId ->
+            val main = Handler(Looper.getMainLooper())
+            SpotifyKeepAlive(AppRemoteConnector(this, clientId)) { delayMs, block ->
+                val task = Runnable(block)
+                main.postDelayed(task, delayMs)
+                val cancel: () -> Unit = { main.removeCallbacks(task) }
+                cancel
+            }
         }
     }
 
@@ -433,6 +448,7 @@ class LyricsActivity : ComponentActivity() {
             )
         }
         playbackViewModel.setUiStarted(true)
+        spotifyLink?.start()
         UsageStats.appOpened(this) { lookupSnapshot(playbackViewModel.state.value) }
     }
 
@@ -466,6 +482,7 @@ class LyricsActivity : ComponentActivity() {
 
     override fun onStop() {
         if (pipSupported) runCatching { unregisterReceiver(pipReceiver) }
+        spotifyLink?.stop()
         playbackViewModel.setUiStarted(false)
         // Switching the launcher icon disables the alias this screen was opened through, and
         // Android closes it then: so the switch waits until the app is left. Also picks up a

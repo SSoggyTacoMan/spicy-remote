@@ -19,6 +19,14 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v6
+      - name: Download Spotify App Remote SDK
+        env:
+          SDK_URL: https://github.com/spotify/android-sdk/releases/download/v0.8.0-appremote_v2.1.0-auth/spotify-app-remote-release-0.8.0.aar
+          SDK_SHA256: b5a6dd880eaf01f63a871cba9ef7af77c341f8a94ffc8fdf2e9021f9a9d4c198
+        run: |
+          mkdir -p app/libs
+          curl --proto '=https' -fsSL --retry 3 -o app/libs/spotify-app-remote-release-0.8.0.aar "$SDK_URL"
+          echo "$SDK_SHA256  app/libs/spotify-app-remote-release-0.8.0.aar" | sha256sum --check
       - name: Decode signing key
         env:
           KEYSTORE: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
