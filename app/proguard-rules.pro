@@ -32,7 +32,7 @@
 -dontwarn com.spotify.base.annotations.NotNull
 -dontwarn javax.annotation.Nonnull
 -dontwarn javax.annotation.Nullable
--keepnames class com.spotify.** extends java.lang.Throwable
+-keep class com.spotify.** { *; }
 
 # Crash traces stay readable with the mapping file.
 -keepattributes SourceFile, LineNumberTable
