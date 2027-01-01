@@ -1,6 +1,14 @@
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+import org.gradle.testing.jacoco.tasks.JacocoReport
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    jacoco
+}
+
+jacoco {
+    toolVersion = "0.8.16"
 }
 
 android {
@@ -126,6 +134,63 @@ android {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+}
+
+tasks.withType<Test>().configureEach {
+    extensions.configure<JacocoTaskExtension> {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
+    if (name == "testDebugUnitTest") {
+        extensions.configure<JacocoTaskExtension> {
+            destinationFile = layout.buildDirectory.file("jacoco/testDebugUnitTest.exec").get().asFile
+        }
+        finalizedBy("jacocoDebugTestReport")
+        doFirst {
+            val execution = layout.buildDirectory.file("jacoco/testDebugUnitTest.exec").get().asFile
+            if (execution.exists() && !execution.delete()) {
+                throw GradleException("Could not remove stale JaCoCo execution data")
+            }
+        }
+    }
+}
+
+val debugClassDirectories = listOf(
+    "intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes",
+    "tmp/kotlin-classes/debug",
+    "intermediates/javac/debug/compileDebugJavaWithJavac/classes"
+).map { path ->
+    fileTree(layout.buildDirectory.dir(path)) {
+        include("**/*.class")
+        exclude("**/R.class", "**/R\$*.class", "**/BuildConfig.class")
+    }
+}
+
+val validateDebugJacocoExecutionData = tasks.register("validateDebugJacocoExecutionData") {
+    group = "verification"
+    description = "Validates JaCoCo execution data from debug JVM tests."
+    dependsOn("testDebugUnitTest")
+    doLast {
+        val execution = layout.buildDirectory.file("jacoco/testDebugUnitTest.exec").get().asFile
+        if (!execution.isFile || execution.length() == 0L) {
+            throw GradleException("JaCoCo execution data was not produced by :app:testDebugUnitTest")
+        }
+    }
+}
+
+tasks.register<JacocoReport>("jacocoDebugTestReport") {
+    group = "verification"
+    description = "Reports JaCoCo coverage for debug JVM tests."
+    dependsOn("testDebugUnitTest", validateDebugJacocoExecutionData)
+    executionData.setFrom(layout.buildDirectory.file("jacoco/testDebugUnitTest.exec"))
+    classDirectories.setFrom(debugClassDirectories)
+    sourceDirectories.setFrom(files("src/main/java", "src/main/kotlin"))
+    reports {
+        xml.required.set(true)
+        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/debug/jacocoDebugTestReport.xml"))
+        html.required.set(true)
+        html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/debug/html"))
     }
 }
 

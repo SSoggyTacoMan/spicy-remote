@@ -139,6 +139,35 @@ class SpotifyRemoteTest {
         assertTrue("expected one or two polls in 11 s of a long pause, got $asked", asked in 1..2)
     }
 
+    @Test fun aGapBetweenSongsKeepsTheLastSongUntilTheNextAnswer() {
+        spotify.answer(200, playing(id = "abc"))
+        spotify.answer(204)
+        spotify.answer(200, playing(id = "def"))
+        spotify.always(200, playing(id = "def"))
+        remote.start()
+        until("first song", stepMs = 1) { SpotifyRemote.following.value == Following("abc") }
+        advance(3_100)
+        assertEquals(Following("abc"), SpotifyRemote.following.value)
+        until("the next song", stepMs = 1) { SpotifyRemote.following.value == Following("def") }
+    }
+
+    @Test fun aCommandPauseStartsFreshPausePolling() {
+        spotify.always(200, playing())
+        follow()
+        spotify.always(200, playing(isPlaying = false))
+        spotify.commands(204)
+        remote.send(RemoteCommand.Pause)
+        until("the pause", stepMs = 1) { (link as? RemoteLink.Connected)?.playing == false }
+        val before = spotify.requests.count { it.method == "GET" }
+        advance(8_000)
+        val asked = spotify.requests.count { it.method == "GET" } - before
+        assertTrue("expected fresh-pause polls, got $asked", asked >= 4)
+        val afterConfirmation = spotify.requests.count { it.method == "GET" }
+        advance(7_000)
+        val freshPause = spotify.requests.count { it.method == "GET" } - afterConfirmation
+        assertTrue("expected the three-second cadence after confirmation polls, got $freshPause", freshPause in 2..3)
+    }
+
     @Test fun aLostConnectionKeepsTheSongUntilItsEnd() {
         follow(progress = 100_000)
         until("offline") { link == RemoteLink.Offline }

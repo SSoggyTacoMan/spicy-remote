@@ -18,6 +18,11 @@ class RemotePollerTest {
         assertEquals(3_000L, nextPollMs(playback(205_000), false))
     }
 
+    @Test fun theEndSlackBoundaryDoesNotCauseAPollLoop() {
+        assertEquals(500L, nextPollMs(playback(202_000), false))
+        assertEquals(3_000L, nextPollMs(playback(202_001), false))
+    }
+
     @Test fun anUnknownLengthAsksEveryThreeSeconds() = assertEquals(3_000L, nextPollMs(playback(10_000, duration = 0), false))
 
     @Test fun aFreshPauseAsksEveryThreeSeconds() {
