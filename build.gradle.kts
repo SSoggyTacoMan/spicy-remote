@@ -30,7 +30,7 @@ tasks.register<Exec>("diffCoverage") {
     description = "Reports coverage for changed executable production lines."
     dependsOn(":app:jacocoDebugTestReport", ":core:jacocoTestReport")
     inputs.property("coverageBase", coverageBase)
-    inputs.property("coverageHead", coverageHead)
+    inputs.property("coverageHead", coverageHead).optional(true)
     inputs.file("tools/diff_coverage.py")
     inputs.files(
         project(":app").layout.buildDirectory.file("reports/jacoco/debug/jacocoDebugTestReport.xml"),

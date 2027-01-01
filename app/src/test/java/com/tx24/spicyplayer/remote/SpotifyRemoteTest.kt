@@ -162,6 +162,10 @@ class SpotifyRemoteTest {
         advance(8_000)
         val asked = spotify.requests.count { it.method == "GET" } - before
         assertTrue("expected fresh-pause polls, got $asked", asked >= 4)
+        val afterConfirmation = spotify.requests.count { it.method == "GET" }
+        advance(7_000)
+        val freshPause = spotify.requests.count { it.method == "GET" } - afterConfirmation
+        assertTrue("expected the three-second cadence after confirmation polls, got $freshPause", freshPause in 2..3)
     }
 
     @Test fun aLostConnectionKeepsTheSongUntilItsEnd() {

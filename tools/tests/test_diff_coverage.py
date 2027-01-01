@@ -282,6 +282,7 @@ class CommandTest(unittest.TestCase):
         self.addCleanup(environment.stop)
         os.environ.pop("COVERAGE_BASE", None)
         os.environ.pop("COVERAGE_HEAD", None)
+        os.environ.pop("GITHUB_STEP_SUMMARY", None)
 
     def test_cli_git_diff_artifacts_and_step_summary(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -318,6 +319,32 @@ class CommandTest(unittest.TestCase):
             self.assertEqual(artifact["total"]["percentage"], 100.0)
             self.assertIn("Coverage: 100.0%", summary.read_text(encoding="utf-8"))
             self.assertIn(APP_FILE, stdout.getvalue())
+
+    def test_git_diff_includes_paths_with_spaces_and_non_ascii_characters(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "tests@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "Coverage Tests"], check=True)
+            paths = [
+                APP_FILE,
+                "app/src/main/java/com/example/With Space.kt",
+                "app/src/main/java/com/example/Ünicode.kt",
+            ]
+            for path in paths:
+                source = repo / path
+                source.parent.mkdir(parents=True, exist_ok=True)
+                source.write_text("class Before\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(
+                ["git", "-c", "commit.gpgsign=false", "-C", str(repo), "commit", "-qm", "base"],
+                check=True,
+            )
+            base = coverage.resolve_commit(repo, "HEAD")
+            for path in paths:
+                (repo / path).write_text("class Before\nclass After\n", encoding="utf-8")
+            changed = coverage.parse_added_lines(coverage.production_diff(repo, base))
+            self.assertEqual(changed, {path: {2} for path in paths})
 
     def test_cli_incomplete_data_returns_nonzero_and_writes_not_applicable_summary(self):
         report = report_for({APP_FILE: {1}}, modules(app_present=False))

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
+import codecs
 import html
 import json
 import os
@@ -92,9 +93,17 @@ def production_module(path):
 
 
 def diff_path(header):
-    value = header[4:]
+    value = header[4:].split("\t", 1)[0]
     if value == "/dev/null":
         return None
+    if value.startswith('"'):
+        if not value.endswith('"'):
+            raise ValueError("unterminated quoted Git pathname")
+        encoded = value[1:-1].encode("utf-8")
+        decoded, consumed = codecs.escape_decode(encoded)
+        if consumed != len(encoded):
+            raise ValueError("invalid quoted Git pathname")
+        value = decoded.decode("utf-8", errors="surrogateescape")
     if value.startswith("b/"):
         value = value[2:]
     return value

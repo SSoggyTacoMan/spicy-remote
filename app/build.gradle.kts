@@ -167,10 +167,22 @@ val debugClassDirectories = listOf(
     }
 }
 
+val validateDebugJacocoExecutionData = tasks.register("validateDebugJacocoExecutionData") {
+    group = "verification"
+    description = "Validates JaCoCo execution data from debug JVM tests."
+    dependsOn("testDebugUnitTest")
+    doLast {
+        val execution = layout.buildDirectory.file("jacoco/testDebugUnitTest.exec").get().asFile
+        if (!execution.isFile || execution.length() == 0L) {
+            throw GradleException("JaCoCo execution data was not produced by :app:testDebugUnitTest")
+        }
+    }
+}
+
 tasks.register<JacocoReport>("jacocoDebugTestReport") {
     group = "verification"
     description = "Reports JaCoCo coverage for debug JVM tests."
-    dependsOn("testDebugUnitTest")
+    dependsOn("testDebugUnitTest", validateDebugJacocoExecutionData)
     executionData.setFrom(layout.buildDirectory.file("jacoco/testDebugUnitTest.exec"))
     classDirectories.setFrom(debugClassDirectories)
     sourceDirectories.setFrom(files("src/main/java", "src/main/kotlin"))
@@ -179,12 +191,6 @@ tasks.register<JacocoReport>("jacocoDebugTestReport") {
         xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/debug/jacocoDebugTestReport.xml"))
         html.required.set(true)
         html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/debug/html"))
-    }
-    doFirst {
-        val execution = layout.buildDirectory.file("jacoco/testDebugUnitTest.exec").get().asFile
-        if (!execution.isFile || execution.length() == 0L) {
-            throw GradleException("JaCoCo execution data was not produced by :app:testDebugUnitTest")
-        }
     }
 }
 

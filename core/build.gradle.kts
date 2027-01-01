@@ -49,19 +49,25 @@ tasks.named<Test>("test") {
     }
 }
 
-tasks.named<JacocoReport>("jacocoTestReport") {
+val validateJacocoExecutionData = tasks.register("validateJacocoExecutionData") {
+    group = "verification"
+    description = "Validates JaCoCo execution data from JVM tests."
     dependsOn("test")
+    doLast {
+        val execution = layout.buildDirectory.file("jacoco/test.exec").get().asFile
+        if (!execution.isFile || execution.length() == 0L) {
+            throw GradleException("JaCoCo execution data was not produced by :core:test")
+        }
+    }
+}
+
+tasks.named<JacocoReport>("jacocoTestReport") {
+    dependsOn("test", validateJacocoExecutionData)
     executionData.setFrom(layout.buildDirectory.file("jacoco/test.exec"))
     reports {
         xml.required.set(true)
         xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/test/jacocoTestReport.xml"))
         html.required.set(true)
         html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/test/html"))
-    }
-    doFirst {
-        val execution = layout.buildDirectory.file("jacoco/test.exec").get().asFile
-        if (!execution.isFile || execution.length() == 0L) {
-            throw GradleException("JaCoCo execution data was not produced by :core:test")
-        }
     }
 }
