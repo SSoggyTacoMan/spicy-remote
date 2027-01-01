@@ -21,13 +21,33 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v6
+      - name: Coverage tooling tests
+        run: python3 -B -m unittest discover -s tools/tests -p 'test_*.py'
       - name: Tests and lint
         run: ./gradlew --no-daemon --continue testDebugUnitTest :core:test lintDebug
+      - name: Changed-line coverage
+        if: ${{ !cancelled() }}
+        env:
+          COVERAGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before || format('origin/{0}', github.event.repository.default_branch) }}
+          COVERAGE_HEAD: ${{ github.sha }}
+        run: python3 -B tools/diff_coverage.py --base "$COVERAGE_BASE"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: changed-line-coverage
+          path: |
+            app/build/reports/jacoco/debug
+            core/build/reports/jacoco/test
+            build/coverage
+          if-no-files-found: warn
+          retention-days: 14
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

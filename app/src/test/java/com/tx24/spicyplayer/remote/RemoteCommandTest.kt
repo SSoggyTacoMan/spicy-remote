@@ -43,6 +43,13 @@ class RemoteCommandTest {
         assertTrue(RemoteCommand.Previous.shownBy(song, song.copy(positionMs = 700)))
     }
 
+    @Test fun commandConfirmationBoundariesAreExclusive() {
+        assertFalse(RemoteCommand.Seek(120_000).shownBy(song, song.copy(positionMs = 116_000)))
+        assertTrue(RemoteCommand.Seek(120_000).shownBy(song, song.copy(positionMs = 116_001)))
+        assertFalse(RemoteCommand.Previous.shownBy(song, song.copy(positionMs = 5_000)))
+        assertTrue(RemoteCommand.Previous.shownBy(song, song.copy(positionMs = 4_999)))
+    }
+
     @Test fun onlyAClientIdsShapePasses() {
         listOf(CLIENT_ID, " $CLIENT_ID\n", CLIENT_ID.uppercase()).forEach { assertEquals(CLIENT_ID, clientIdIn(it)) }
         listOf("", "https://developer.spotify.com/da", CLIENT_ID.dropLast(1), CLIENT_ID + "0").forEach { assertNull(it, clientIdIn(it)) }

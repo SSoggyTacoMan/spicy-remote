@@ -1,9 +1,16 @@
 // Plain JVM Kotlin with no Android SDK: the lyrics sources, blends, matching, parsers, models and
 // the lyric clock. The Android app depends on it, and a desktop app can too.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+import org.gradle.testing.jacoco.tasks.JacocoReport
 
 plugins {
     id("org.jetbrains.kotlin.jvm")
+    jacoco
+}
+
+jacoco {
+    toolVersion = "0.8.16"
 }
 
 java {
@@ -27,4 +34,34 @@ dependencies {
     compileOnly("xmlpull:xmlpull:1.1.3.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("net.sf.kxml:kxml2:2.3.0")
+}
+
+tasks.named<Test>("test") {
+    extensions.configure<JacocoTaskExtension> {
+        destinationFile = layout.buildDirectory.file("jacoco/test.exec").get().asFile
+    }
+    finalizedBy("jacocoTestReport")
+    doFirst {
+        val execution = layout.buildDirectory.file("jacoco/test.exec").get().asFile
+        if (execution.exists() && !execution.delete()) {
+            throw GradleException("Could not remove stale JaCoCo execution data")
+        }
+    }
+}
+
+tasks.named<JacocoReport>("jacocoTestReport") {
+    dependsOn("test")
+    executionData.setFrom(layout.buildDirectory.file("jacoco/test.exec"))
+    reports {
+        xml.required.set(true)
+        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/test/jacocoTestReport.xml"))
+        html.required.set(true)
+        html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/test/html"))
+    }
+    doFirst {
+        val execution = layout.buildDirectory.file("jacoco/test.exec").get().asFile
+        if (!execution.isFile || execution.length() == 0L) {
+            throw GradleException("JaCoCo execution data was not produced by :core:test")
+        }
+    }
 }

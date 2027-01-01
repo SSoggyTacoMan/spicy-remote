@@ -212,6 +212,25 @@ class LyricClockTest {
         assertNear(12_556L, clock.positionAt(3_000L))
     }
 
+    @Test fun aPolledReportUsesItsReportTime() {
+        val clock = clockAt(10_000L)
+        val report = LyricClock.Report(playing, true, 10_000L, 1_000L, 1f, relayed = true, polled = true)
+        val outcome = clock.onReport(report, 3_000L)
+        assertEquals(-1_000L, outcome.appliedMs)
+        assertEquals(0L, outcome.biasMs)
+        assertEquals(12_000L, clock.positionAt(3_000L))
+        assertEquals(13_000L, clock.positionAt(4_000L))
+    }
+
+    @Test fun aPolledReportClearsRelayedVotes() {
+        val clock = clockAt(10_000L)
+        clock.report(100L, 10_500L)
+        clock.polled(200L, 10_200L)
+        val outcome = clock.report(500L, 10_900L)
+        assertEquals(0L, outcome.appliedMs)
+        assertEquals(10_500L, clock.positionAt(500L))
+    }
+
     @Test fun aPolledPauseSnapsToTheReportedPositionWithNoBias() {
         val clock = clockAt(195_000L)
         // Behind the clock as a late pause report is, but the polled position is the true one:
