@@ -227,6 +227,47 @@ class XmlReportTest(unittest.TestCase):
             self.assertIn("missing or empty", result.problems[0])
 
 
+class GitCommandSecurityTest(unittest.TestCase):
+    def test_option_like_and_shell_arguments_are_rejected_before_execution(self):
+        arguments = [
+            ["rev-parse", "--help"],
+            ["diff", "HEAD;touch /tmp/pwned"],
+            ["diff", "HEAD", "--output=/tmp/pwned"],
+        ]
+        with mock.patch.object(coverage.subprocess, "run") as run:
+            for argument in arguments:
+                with self.subTest(argument=argument):
+                    with self.assertRaises(coverage.CoverageError):
+                        coverage.run_git(Path("/tmp/repo"), argument)
+            run.assert_not_called()
+
+    def test_option_like_reference_is_rejected_before_git_is_called(self):
+        with mock.patch.object(coverage, "run_git") as run:
+            with self.assertRaises(coverage.CoverageError):
+                coverage.resolve_commit(Path("/tmp/repo"), "--help")
+            run.assert_not_called()
+
+    def test_resolved_revision_must_be_a_full_hexadecimal_sha(self):
+        with mock.patch.object(coverage, "run_git", return_value="not-a-sha\n"):
+            with self.assertRaises(coverage.CoverageError):
+                coverage.resolve_commit(Path("/tmp/repo"), "HEAD")
+
+    def test_fixed_git_options_and_revision_syntax_remain_supported(self):
+        completed = subprocess.CompletedProcess(
+            args=[], returncode=0, stdout="a" * 40 + "\n", stderr=""
+        )
+        with mock.patch.object(coverage.subprocess, "run", return_value=completed) as run:
+            sha = coverage.resolve_commit(Path("/tmp/repo"), "upstream/main")
+        self.assertEqual(sha, "a" * 40)
+        self.assertEqual(
+            run.call_args.args[0],
+            [
+                "git", "rev-parse", "--verify", "--end-of-options",
+                "upstream/main^{commit}",
+            ],
+        )
+
+
 class CommandTest(unittest.TestCase):
     def setUp(self):
         environment = mock.patch.dict(

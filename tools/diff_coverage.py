@@ -36,6 +36,22 @@ REPORTS = {
 }
 
 HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+GIT_REFERENCE = r"^[A-Za-z0-9][A-Za-z0-9._/@^-]{0,254}$"
+GIT_ARGUMENT = r"^[A-Za-z0-9_./:=^{}@+-]+$"
+GIT_SHA = r"^[0-9a-fA-F]{40}$"
+FIXED_GIT_OPTIONS = frozenset({
+    "--",
+    "--end-of-options",
+    "--exclude-standard",
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--others",
+    "--porcelain",
+    "--unified=0",
+    "--untracked-files=all",
+    "--verify",
+})
 
 
 class CoverageError(Exception):
@@ -124,8 +140,14 @@ def parse_added_lines(diff_text):
 
 
 def run_git(repo, arguments):
+    for argument in arguments:
+        if not re.match(GIT_ARGUMENT, argument):
+            raise CoverageError("unsafe character in git argument")
+        if argument.startswith("-") and argument not in FIXED_GIT_OPTIONS:
+            raise CoverageError(f"unexpected git option: {argument}")
     result = subprocess.run(
-        ["git", "-C", str(repo), *arguments],
+        ["git", *arguments],
+        cwd=repo,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -139,10 +161,15 @@ def run_git(repo, arguments):
 
 
 def resolve_commit(repo, reference):
-    return run_git(
+    if not re.match(GIT_REFERENCE, reference):
+        raise CoverageError(f"invalid git reference: {reference}")
+    sha = run_git(
         repo,
         ["rev-parse", "--verify", "--end-of-options", f"{reference}^{{commit}}"],
     ).strip()
+    if not re.match(GIT_SHA, sha):
+        raise CoverageError(f"git returned an invalid commit SHA for {reference}")
+    return sha.lower()
 
 
 def production_diff(repo, base_sha, head_sha=None):
